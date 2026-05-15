@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>Atoms & Elements | Flip Cards & Quiz</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: 'Segoe UI', 'Noto Sans Oriya', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+        }
+        .mobile-frame {
+            max-width: 480px;
+            width: 100%;
+            background: rgba(255,255,255,0.94);
+            backdrop-filter: blur(20px);
+            border-radius: 48px;
+            box-shadow: 0 30px 50px rgba(20,60,30,0.2);
+            padding: 18px 14px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            border: 1px solid rgba(100,170,100,0.4);
+        }
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 0 8px;
+        }
+        .header h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #1b5e20;
+            background: rgba(200,240,200,0.85);
+            padding: 6px 18px;
+            border-radius: 40px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .page-indicator {
+            background: #e8f5e9;
+            border-radius: 30px;
+            padding: 6px 16px;
+            font-weight: 600;
+            color: #1b5e20;
+            font-size: 0.9rem;
+        }
+        .card {
+            background: #fffffffa;
+            border-radius: 32px;
+            padding: 20px 16px;
+            box-shadow: 0 12px 28px rgba(0,40,0,0.1);
+            border: 1px solid #a5d6a7;
+            min-height: 380px;
+            display: flex;
+            flex-direction: column;
+        }
+        .page { display:none; flex-direction:column; gap:15px; }
+        .page.active { display:flex; }
+        .video-thumb-container {
+            position: relative;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+            cursor: pointer;
+            background: #000;
+            margin-bottom: 10px;
+        }
+        .video-thumb-container img { width:100%; display:block; }
+        .play-overlay {
+            position: absolute;
+            top:50%; left:50%;
+            transform: translate(-50%,-50%);
+            width:60px; height:60px;
+            background: rgba(255,0,0,0.85);
+            border-radius: 50%;
+            display:flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .play-overlay::after {
+            content: '';
+            border: 14px solid transparent;
+            border-left: 24px solid white;
+            margin-left:4px;
+        }
+        .watch-btn {
+            background: #ff0000;
+            color:white;
+            font-weight:bold;
+            padding:10px;
+            border-radius:32px;
+            text-decoration:none;
+            display:flex;
+            align-items: center;
+            justify-content: center;
+            gap:8px;
+            box-shadow:0 4px 12px rgba(255,0,0,0.3);
+            margin-bottom: 8px;
+        }
+        .watch-btn svg { width:20px; height:20px; fill:white; }
+
+        .flip-container {
+            perspective: 1000px;
+            margin-bottom: 12px;
+        }
+        .flipper {
+            position: relative;
+            width:100%; height:130px;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .flipper.flipped { transform: rotateY(180deg); }
+        .front, .back {
+            position: absolute;
+            width:100%; height:100%;
+            backface-visibility: hidden;
+            border-radius:20px;
+            padding:12px 14px;
+            display:flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            box-shadow:0 2px 8px rgba(0,0,0,0.08);
+        }
+        .front {
+            background: #e8f5e9;
+            border-left:6px solid #2e7d32;
+            font-weight:600;
+            font-size:1rem;
+            color: #1b5e20;
+        }
+        .back {
+            background: #c8e6c9;
+            border-right:6px solid #2e7d32;
+            transform: rotateY(180deg);
+            font-family: 'Noto Sans Oriya', sans-serif;
+            font-size:0.95rem;
+            color:#1b5e20;
+            font-weight:500;
+        }
+        .flip-instruction {
+            font-size:0.7rem;
+            color:#666;
+            margin-top:4px;
+        }
+
+        .quiz-question {
+            font-size:1.2rem;
+            font-weight:600;
+            color:#1b5e20;
+        }
+        .options { display:flex; flex-direction:column; gap:10px; }
+        .option-btn {
+            background:#e8f5e9;
+            border:2px solid #a5d6a7;
+            border-radius:18px;
+            padding:12px 16px;
+            font-size:1rem;
+            text-align:left;
+            cursor:pointer;
+            transition:0.2s;
+        }
+        .option-btn.selected {
+            background:#c8e6c9;
+            border-color:#2e7d32;
+            font-weight:700;
+        }
+        .option-btn.correct {
+            background:#a5d6a7;
+            border-color:#1b5e20;
+        }
+        .option-btn.incorrect {
+            background:#ffcdd2;
+            border-color:#c62828;
+        }
+        .score-box {
+            display:flex;
+            justify-content: space-between;
+            background:#e8f5e9;
+            border-radius:20px;
+            padding:10px 16px;
+            font-weight:600;
+            color:#1b5e20;
+        }
+        .nav-buttons { display:flex; gap:10px; margin-top:auto; }
+        .nav-btn {
+            background: linear-gradient(135deg, #2e7d32, #1b5e20);
+            border:none;
+            color:white;
+            font-weight:bold;
+            padding:12px 18px;
+            border-radius:32px;
+            font-size:1rem;
+            cursor:pointer;
+            flex:1;
+            display:flex;
+            align-items:center;
+            justify-content: center;
+            gap:6px;
+            box-shadow:0 4px 12px rgba(27,94,32,0.3);
+            transition:0.2s;
+        }
+        .nav-btn:active { transform:scale(0.95); }
+        .nav-btn:disabled { opacity:0.5; pointer-events:none; background:#888; }
+        .restart-btn { background: linear-gradient(135deg, #ffa726, #ef6c00); }
+        .hidden { display:none !important; }
+    </style>
+</head>
+<body>
+<div class="mobile-frame">
+    <div class="header">
+        <h1>⚛️ Atoms & Elements</h1>
+        <div class="page-indicator" id="pageTitle">Video</div>
+    </div>
+
+    <div class="card">
+        <!-- Video Page (two videos) -->
+        <div id="videoPage" class="page active">
+            <div class="video-thumb-container" onclick="window.open('https://www.youtube.com/watch?v=zGr6an_FpoI', '_blank')">
+                <img src="https://img.youtube.com/vi/zGr6an_FpoI/maxresdefault.jpg" alt="Atoms Video">
+                <div class="play-overlay"></div>
+            </div>
+            <a href="https://www.youtube.com/watch?v=zGr6an_FpoI" target="_blank" class="watch-btn">
+                <svg viewBox="0 0 24 24"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
+                Atoms: Basic Structure
+            </a>
+
+            <div class="video-thumb-container" onclick="window.open('https://www.youtube.com/watch?v=F7hZ1QG8Bv4', '_blank')">
+                <img src="https://img.youtube.com/vi/F7hZ1QG8Bv4/maxresdefault.jpg" alt="Elements Video">
+                <div class="play-overlay"></div>
+            </div>
+            <a href="https://www.youtube.com/watch?v=F7hZ1QG8Bv4" target="_blank" class="watch-btn">
+                <svg viewBox="0 0 24 24"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
+                Elements & The Periodic Table
+            </a>
+            <div style="text-align:center; background:#e8f5e9; padding:8px; border-radius:20px; margin-top:5px;">
+                Tap thumbnails to watch on YouTube
+            </div>
+        </div>
+
+        <!-- Concept Flip Cards -->
+        <div id="conceptPage" class="page">
+            <div style="font-weight:700; text-align:center; font-size:1.1rem;">🔁 Tap cards to flip – English ↔ Odia</div>
+            <div class="flashcard-grid" id="flashcardContainer"></div>
+        </div>
+
+        <!-- MCQ Page -->
+        <div id="mcqPage" class="page">
+            <div class="score-box">
+                <span>MCQ Score: <span id="mcqScoreDisplay">0</span>/30</span>
+                <span>Q <span id="mcqCurrentQ">1</span>/30</span>
+            </div>
+            <div id="mcqQuestionContainer">
+                <div class="quiz-question" id="mcqQuestionText"></div>
+                <div class="options" id="mcqOptions"></div>
+            </div>
+            <div class="nav-buttons" id="mcqNav">
+                <button class="nav-btn" id="mcqNextBtn" disabled>Next ▶</button>
+                <button class="nav-btn restart-btn" id="mcqRestartBtn">↺ Restart</button>
+            </div>
+            <div id="mcqResult" class="hidden" style="text-align:center; padding:20px;">
+                <h3>🎉 MCQ Completed!</h3>
+                <p style="font-size:1.3rem;">Your Score: <strong><span id="mcqFinalScore"></span>/30</strong></p>
+                <button class="nav-btn" id="mcqAgainBtn">Try Again</button>
+            </div>
+        </div>
+
+        <!-- HOT Page -->
+        <div id="hotPage" class="page">
+            <div class="score-box">
+                <span>HOT Score: <span id="hotScoreDisplay">0</span>/20</span>
+                <span>Q <span id="hotCurrentQ">1</span>/20</span>
+            </div>
+            <div id="hotQuestionContainer">
+                <div class="quiz-question" id="hotQuestionText"></div>
+                <div class="options" id="hotOptions"></div>
+            </div>
+            <div class="nav-buttons" id="hotNav">
+                <button class="nav-btn" id="hotNextBtn" disabled>Next ▶</button>
+                <button class="nav-btn restart-btn" id="hotRestartBtn">↺ Restart</button>
+            </div>
+            <div id="hotResult" class="hidden" style="text-align:center; padding:20px;">
+                <h3>🧠 HOT Completed!</h3>
+                <p style="font-size:1.3rem;">Your Score: <strong><span id="hotFinalScore"></span>/20</strong></p>
+                <button class="nav-btn" id="hotAgainBtn">Try Again</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="nav-buttons">
+        <button class="nav-btn" id="prevPageBtn" disabled>◀ Previous</button>
+        <button class="nav-btn" id="nextPageBtn">Next ▶</button>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // Bilingual concept cards (English front, Odia back)
+        const concepts = [
+            { eng:"Atom", odia:"ପରମାଣୁ – ମୌଳିକ ପଦାର୍ଥର କ୍ଷୁଦ୍ରତମ ଏକକ, ଯାହା ରାସାୟନିକ ଗୁଣ ବହନ କରେ |" },
+            { eng:"Nucleus", odia:"ନ୍ୟୁକ୍ଲିୟସ – ପ୍ରୋଟନ ଓ ନ୍ୟୁଟ୍ରନଙ୍କୁ ଧାରଣ, ପରମାଣୁର କେନ୍ଦ୍ର |" },
+            { eng:"Proton", odia:"ପ୍ରୋଟନ – ଧନାତ୍ମକ ଚାର୍ଜ, ନ୍ୟୁକ୍ଲିୟସରେ, ପରମାଣୁ କ୍ରମାଙ୍କ ନିର୍ଦ୍ଧାରଣ |" },
+            { eng:"Neutron", odia:"ନ୍ୟୁଟ୍ରନ – ନିରପେକ୍ଷ ଚାର୍ଜ, ନ୍ୟୁକ୍ଲିୟସରେ, ଆଇସୋଟୋପ ଭିନ୍ନତା |" },
+            { eng:"Electron", odia:"ଇଲେକ୍ଟ୍ରନ – ଋଣାତ୍ମକ, ନ୍ୟୁକ୍ଲିୟସ ଚତୁର୍ଦ୍ଦିଗରେ କକ୍ଷପଥ |" },
+            { eng:"Atomic Number", odia:"ପରମାଣୁ କ୍ରମାଙ୍କ (Z) – ନ୍ୟୁକ୍ଲିୟସରେ ପ୍ରୋଟନ ସଂଖ୍ୟା |" },
+            { eng:"Mass Number", odia:"ଭର ସଂଖ୍ୟା (A) – ପ୍ରୋଟନ + ନ୍ୟୁଟ୍ରନ |" },
+            { eng:"Isotopes", odia:"ଆଇସୋଟୋପ – ସମାନ ପ୍ରୋଟନ, ଭିନ୍ନ ନ୍ୟୁଟ୍ରନ (ଭିନ୍ନ ଭର) |" },
+            { eng:"Element", odia:"ମୌଳିକ – ଏକପ୍ରକାର ପରମାଣୁ (ସମ Z) ବିଶିଷ୍ଟ ବିଶୁଦ୍ଧ ପଦାର୍ଥ |" },
+            { eng:"Periodic Table", odia:"ପର୍ଯ୍ୟାୟ ସାରଣୀ – ମୌଳିକଗୁଡ଼ିକୁ ବର୍ଦ୍ଧିତ Z ଓ ଗୁଣ ଅନୁସାରେ ସଜାଡ଼େ |" },
+            { eng:"Group (Family)", odia:"ଗୋଷ୍ଠୀ – ଉଲ୍ଲମ୍ବ ସ୍ତମ୍ଭ, ସମାନ ଯୋଜକ ଇଲେକ୍ଟ୍ରନ |" },
+            { eng:"Period", odia:"ପର୍ଯ୍ୟାୟ – ଭୂସମାନ୍ତର ଧାଡ଼ି, ସମାନ କକ୍ଷ ସଂଖ୍ୟା |" },
+            { eng:"Valence Electrons", odia:"ଯୋଜକ ଇଲେକ୍ଟ୍ରନ – ବହିଃସ୍ତର ଇଲେକ୍ଟ୍ରନ, ରାସାୟନିକ ବନ୍ଧ ନିୟନ୍ତ୍ରଣ |" },
+            { eng:"Ion", odia:"ଆୟନ – ଇଲେକ୍ଟ୍ରନ ହରାଇ/ପାଇ ଚାର୍ଜିତ ପରମାଣୁ |" },
+            { eng:"Molecule", odia:"ଅଣୁ – ଦୁଇ ବା ଅଧିକ ପରମାଣୁ ରାସାୟନିକ ଭାବେ ଯୁକ୍ତ |" }
+        ];
+
+        // MCQ (30 questions)
+        const mcqData = [
+            { q:"What is the smallest unit of an element that retains its chemical properties?", opts:["Molecule","Atom","Proton","Electron"], ans:1 },
+            { q:"Which particle has a positive charge?", opts:["Electron","Neutron","Proton","Photon"], ans:2 },
+            { q:"Where are protons and neutrons located?", opts:["Electron cloud","Nucleus","Orbitals","Valence shell"], ans:1 },
+            { q:"The atomic number of an element equals the number of:", opts:["Neutrons","Protons","Electrons","Nucleons"], ans:1 },
+            { q:"In a neutral atom, the number of electrons equals the number of:", opts:["Neutrons","Protons","Nucleons","Isotopes"], ans:1 },
+            { q:"The mass number is the sum of:", opts:["Protons + electrons","Protons + neutrons","Neutrons + electrons","Protons only"], ans:1 },
+            { q:"Isotopes of the same element differ in the number of:", opts:["Protons","Electrons","Neutrons","Positrons"], ans:2 },
+            { q:"Which particle has no charge?", opts:["Proton","Electron","Neutron","Alpha particle"], ans:2 },
+            { q:"The electron was discovered by:", opts:["Rutherford","Thomson","Chadwick","Bohr"], ans:1 },
+            { q:"Which element has atomic number 1?", opts:["Helium","Hydrogen","Lithium","Oxygen"], ans:1 },
+            { q:"What is the maximum number of electrons in the first shell (K shell)?", opts:["2","8","18","32"], ans:0 },
+            { q:"The modern periodic table is arranged by increasing:", opts:["Mass number","Atomic mass","Atomic number","Density"], ans:2 },
+            { q:"Elements in the same group have the same number of:", opts:["Protons","Neutrons","Valence electrons","Energy levels"], ans:2 },
+            { q:"Which group contains the noble gases?", opts:["Group 1","Group 17","Group 18","Group 2"], ans:2 },
+            { q:"An atom that gains an electron becomes a:", opts:["Cation","Anion","Neutral","Isotope"], ans:1 },
+            { q:"A cation is formed when an atom:", opts:["Gains electrons","Loses electrons","Gains protons","Loses neutrons"], ans:1 },
+            { q:"The central core of an atom is called the:", opts:["Orbital","Nucleus","Ion","Molecule"], ans:1 },
+            { q:"Which particle is the lightest?", opts:["Proton","Neutron","Electron","Nucleus"], ans:2 },
+            { q:"Two atoms of the same element must have the same:", opts:["Mass number","Number of neutrons","Atomic number","Number of nucleons"], ans:2 },
+            { q:"How many electrons can the second shell (L shell) hold?", opts:["2","8","18","32"], ans:1 },
+            { q:"The chemical properties of an element are determined by its:", opts:["Atomic mass","Valence electrons","Neutrons","Mass number"], ans:1 },
+            { q:"Which of the following is a noble gas?", opts:["Oxygen","Nitrogen","Neon","Carbon"], ans:2 },
+            { q:"Who proposed the planetary model of the atom?", opts:["Dalton","Thomson","Rutherford","Bohr"], ans:3 },
+            { q:"The number of periods in the modern periodic table is:", opts:["5","6","7","8"], ans:2 },
+            { q:"An element with 11 protons and 12 neutrons has a mass number of:", opts:["11","12","23","22"], ans:2 },
+            { q:"Which element has 6 protons?", opts:["Nitrogen","Carbon","Boron","Oxygen"], ans:1 },
+            { q:"A molecule of water (H₂O) contains how many atoms?", opts:["2","3","4","1"], ans:1 },
+            { q:"The charge on an electron is:", opts:["+1","-1","0","+2"], ans:1 },
+            { q:"Most of the mass of an atom is concentrated in the:", opts:["Electron cloud","Nucleus","Orbitals","Outer shells"], ans:1 },
+            { q:"Which particle has a mass of approximately 1 amu?", opts:["Electron","Proton","Photon","Positron"], ans:1 }
+        ];
+
+        // HOT (20 questions)
+        const hotData = [
+            { q:"If an atom has 17 protons and 18 neutrons, what is its mass number?", opts:["17","18","35","36"], ans:2 },
+            { q:"Why do isotopes of the same element have the same chemical properties?", opts:["Same neutrons","Same protons/electrons","Same mass","Same nucleus size"], ans:1 },
+            { q:"A neutral atom of magnesium has 12 electrons. How many protons does it have?", opts:["6","12","24","Cannot tell"], ans:1 },
+            { q:"How does the modern periodic table solve the limitations of Mendeleev's table?", opts:["By using atomic mass","By using atomic number","By using density","By using reactivity"], ans:1 },
+            { q:"An element is in Group 2, Period 3. How many shells does its atom have?", opts:["1","2","3","4"], ans:2 },
+            { q:"Chlorine (Cl) has 17 electrons. How many valence electrons does it have?", opts:["7","8","17","2"], ans:0 },
+            { q:"Why are noble gases chemically inert?", opts:["They have full valence shells","They are metals","They are diatomic","They lack protons"], ans:0 },
+            { q:"If an atom loses two electrons, its net charge becomes:", opts:["-2","+2","0","-1"], ans:1 },
+            { q:"Which element has a mass number of 40 and 20 protons?", opts:["Calcium","Potassium","Argon","Chlorine"], ans:0 },
+            { q:"How many neutrons are in an atom of carbon-14? (Z=6)", opts:["6","7","8","14"], ans:2 },
+            { q:"Why do elements in the same group react similarly?", opts:["Same electron shells","Same number of valence electrons","Same atomic size","Same atomic mass"], ans:1 },
+            { q:"What is the maximum number of electrons in the third shell?", opts:["2","8","18","32"], ans:2 },
+            { q:"An ion with 8 protons and 10 electrons is:", opts:["O²⁺","O²⁻","Ne","F⁻"], ans:1 },
+            { q:"How does the size of an atom change as you move down a group?", opts:["Increases","Decreases","Stays same","Varies randomly"], ans:0 },
+            { q:"Which discovery proved that atoms are mostly empty space?", opts:["Dalton's theory","Thomson's cathode rays","Rutherford's gold foil experiment","Bohr's model"], ans:2 },
+            { q:"If an element has 3 energy levels and 1 valence electron, it is most likely:", opts:["Helium","Lithium","Sodium","Potassium"], ans:2 },
+            { q:"Why does atomic radius decrease across a period?", opts:["Increased electron shielding","Increasing nuclear charge pulls electrons closer","More electron shells","Decreasing protons"], ans:1 },
+            { q:"What is the main difference between an atom and its ion?", opts:["Number of neutrons","Number of protons","Number of electrons","Nuclear size"], ans:2 },
+            { q:"How many protons, neutrons, and electrons are in ²³Na⁺? (Z=11, A=23)", opts:["11p,12n,10e","11p,12n,11e","12p,11n,10e","10p,12n,11e"], ans:0 },
+            { q:"Elements in Group 17 (halogens) readily form ions with what charge?", opts:["+1","+2","-1","-2"], ans:2 }
+        ];
+
+        // Flip card rendering
+        function renderConcepts() {
+            const grid = document.getElementById('flashcardContainer');
+            grid.innerHTML = '';
+            concepts.forEach(item => {
+                const container = document.createElement('div');
+                container.className = 'flip-container';
+                const flipper = document.createElement('div');
+                flipper.className = 'flipper';
+                const front = document.createElement('div');
+                front.className = 'front';
+                front.innerHTML = `<div>${item.eng}</div><div class="flip-instruction">Tap to see Odia</div>`;
+                const back = document.createElement('div');
+                back.className = 'back';
+                back.innerHTML = item.odia;
+                flipper.appendChild(front);
+                flipper.appendChild(back);
+                container.appendChild(flipper);
+                flipper.addEventListener('click', function(e) {
+                    this.classList.toggle('flipped');
+                });
+                grid.appendChild(container);
+            });
+        }
+
+        // Quiz engine
+        class QuizEngine {
+            constructor(type, questions) {
+                this.type = type;
+                this.questions = questions;
+                this.total = questions.length;
+                this.idx = 0;
+                this.score = 0;
+                this.answered = false;
+                this.active = false;
+                this.el = {
+                    score: document.getElementById(`${type}ScoreDisplay`),
+                    cur: document.getElementById(`${type}CurrentQ`),
+                    qText: document.getElementById(`${type}QuestionText`),
+                    opts: document.getElementById(`${type}Options`),
+                    next: document.getElementById(`${type}NextBtn`),
+                    restart: document.getElementById(`${type}RestartBtn`),
+                    resultDiv: document.getElementById(`${type}Result`),
+                    final: document.getElementById(`${type}FinalScore`),
+                    again: document.getElementById(`${type}AgainBtn`),
+                    nav: document.getElementById(`${type}Nav`),
+                    container: document.getElementById(`${type}QuestionContainer`)
+                };
+                this.el.next.addEventListener('click', ()=>this.next());
+                this.el.restart.addEventListener('click', ()=>this.restart());
+                this.el.again.addEventListener('click', ()=>this.restart());
+            }
+
+            start() {
+                this.active = true;
+                this.idx = 0;
+                this.score = 0;
+                this.answered = false;
+                this.el.resultDiv.classList.add('hidden');
+                this.el.nav.classList.remove('hidden');
+                this.el.container.classList.remove('hidden');
+                this.render();
+                this.el.next.disabled = true;
+                this.el.score.textContent = '0';
+            }
+
+            render() {
+                if (this.idx >= this.questions.length) {
+                    this.showResult();
+                    return;
+                }
+                const q = this.questions[this.idx];
+                this.el.qText.textContent = q.q;
+                this.el.opts.innerHTML = '';
+                this.answered = false;
+                this.el.next.disabled = true;
+                q.opts.forEach((opt, i) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.textContent = opt;
+                    btn.addEventListener('click', () => this.select(i, btn));
+                    this.el.opts.appendChild(btn);
+                });
+                this.el.cur.textContent = this.idx + 1;
+            }
+
+            select(idx, btn) {
+                if (this.answered) return;
+                this.answered = true;
+                const correct = this.questions[this.idx].ans;
+                const all = this.el.opts.querySelectorAll('.option-btn');
+                all.forEach(b => b.classList.remove('selected','correct','incorrect'));
+                btn.classList.add('selected');
+                if (idx === correct) {
+                    btn.classList.add('correct');
+                    this.score++;
+                } else {
+                    btn.classList.add('incorrect');
+                    all[correct].classList.add('correct');
+                }
+                this.el.score.textContent = this.score;
+                this.el.next.disabled = false;
+            }
+
+            next() {
+                if (!this.answered) return;
+                this.idx++;
+                if (this.idx < this.questions.length) {
+                    this.render();
+                } else {
+                    this.showResult();
+                }
+            }
+
+            showResult() {
+                this.el.container.classList.add('hidden');
+                this.el.nav.classList.add('hidden');
+                this.el.resultDiv.classList.remove('hidden');
+                this.el.final.textContent = this.score;
+            }
+
+            restart() {
+                this.start();
+            }
+        }
+
+        const mcq = new QuizEngine('mcq', mcqData);
+        const hot = new QuizEngine('hot', hotData);
+
+        const pages = ['video','concept','mcq','hot'];
+        let curPage = 0;
+        const pageDivs = {
+            video: document.getElementById('videoPage'),
+            concept: document.getElementById('conceptPage'),
+            mcq: document.getElementById('mcqPage'),
+            hot: document.getElementById('hotPage')
+        };
+        const prevBtn = document.getElementById('prevPageBtn');
+        const nextBtn = document.getElementById('nextPageBtn');
+        const pageTitle = document.getElementById('pageTitle');
+
+        function showPage(i) {
+            Object.values(pageDivs).forEach(p => p.classList.remove('active'));
+            pageDivs[pages[i]].classList.add('active');
+            pageTitle.textContent = ['Videos','Flip Cards','MCQ (30)','HOT (20)'][i];
+            prevBtn.disabled = i === 0;
+            nextBtn.disabled = i === pages.length-1;
+            if (i === 1) renderConcepts();
+            else if (i === 2 && !mcq.active) mcq.start();
+            else if (i === 3 && !hot.active) hot.start();
+        }
+
+        prevBtn.addEventListener('click', ()=>{
+            if (curPage > 0) { curPage--; showPage(curPage); }
+        });
+        nextBtn.addEventListener('click', ()=>{
+            if (curPage < pages.length-1) { curPage++; showPage(curPage); }
+        });
+
+        showPage(0);
+    })();
+</script>
+</body>
+</html>
